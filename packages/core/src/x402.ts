@@ -155,6 +155,22 @@ export type X402CompatiblePaymentHeaders = X402PaymentHeaders & {
   "X-PAYMENT": string;
 };
 
+/**
+ * Serializes a legacy `X-PAYMENT` payload as header-safe ASCII JSON.
+ *
+ * The canonical `PAYMENT-SIGNATURE` header is base64 and carries UTF-8 as-is,
+ * but the older header is a raw JSON string. Server-declared extensions can
+ * echo text such as `…`, which `Headers.set` rejects with
+ * `Cannot convert argument to a ByteString`. Escaping every non-ASCII code
+ * point keeps the JSON identical after parsing.
+ */
+export function encodeLegacyPaymentHeader(value: unknown): string {
+  return JSON.stringify(value).replace(
+    /[\u007f-\uffff]/g,
+    (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
+}
+
 export type X402SettlementOutcome = "succeeded" | "rejected" | "unknown";
 
 export class X402Error extends Error {
@@ -709,7 +725,7 @@ export async function buildCompatibleX402Payment(args: {
     payload: payment.payload,
     headers: {
       ...payment.headers,
-      "X-PAYMENT": JSON.stringify({
+      "X-PAYMENT": encodeLegacyPaymentHeader({
         x402Version: 2,
         scheme: args.quote.accepted.scheme,
         network: args.quote.accepted.network,

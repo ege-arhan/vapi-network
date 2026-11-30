@@ -209,6 +209,40 @@ describe("browser-neutral x402 client", () => {
     });
   });
 
+  it("keeps the compatibility header ASCII-safe when extensions carry non-ASCII text", async () => {
+    const quote = parse402Challenge(
+      {
+        ...exactChallenge({}),
+        extensions: {
+          bazaar: {
+            info: { input: {}, output: { example: { note: "ECB reference rates are…" } } },
+          },
+        },
+      },
+      networks,
+    );
+
+    const payment = await buildCompatibleX402Payment({
+      account: { address: BUYER, signTypedData: async () => SIGNATURE },
+      quote,
+      nonce: NONCE,
+      nowSeconds: 1_700_000_000,
+    });
+    const compatible = payment.headers["X-PAYMENT"];
+
+    // `Headers.set` throws on any code point above 0xff, so a raw JSON header
+    // broke every payment to a server whose bazaar text used typographic punctuation.
+    expect(() => new Headers({ "X-PAYMENT": compatible })).not.toThrow();
+    expect(compatible).toContain("\\u2026");
+    expect(JSON.parse(compatible)).toMatchObject({
+      extensions: {
+        bazaar: {
+          info: { input: {}, output: { example: { note: "ECB reference rates are…" } } },
+        },
+      },
+    });
+  });
+
   it("rejects a malformed supplied payment id only when payment-identifier is advertised", async () => {
     await expect(
       buildPaymentWithExtensions(

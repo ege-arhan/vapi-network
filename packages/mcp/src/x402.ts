@@ -4,6 +4,7 @@ import {
   assertMaxPrice,
   buildEip3009TypedData,
   buildX402Payment as buildSharedX402Payment,
+  encodeLegacyPaymentHeader,
   classifySettlement,
   parse402Challenge as parseShared402Challenge,
   parse402Response as parseShared402Response,
@@ -115,7 +116,7 @@ export async function buildX402Payment(args: {
     payload: payment.payload,
     headers: {
       ...payment.headers,
-      "X-PAYMENT": JSON.stringify({
+      "X-PAYMENT": encodeLegacyPaymentHeader({
         x402Version: 2,
         scheme: args.quote.accepted.scheme,
         network: args.quote.accepted.network,
